@@ -1,25 +1,40 @@
-# Tarea 1 · `rclone` con Google Drive y Dropbox
+# Tarea 1 · Gestión y sincronización en la nube con `rclone` (Google Drive y Dropbox)
 
 **Alumno:** José Vizuete  
 **Módulo:** SRI · RA4 — Prácticas de transferencia de archivos  
-**Máquina:** `cliente` (`2asird@pc215`, Ubuntu 26.04) con salida a Internet (adaptador NAT)
+**Máquina:** `cliente` (`2asird@pc215`, Ubuntu 26.04, kernel `7.0.0-48-generic x86_64`) con salida a Internet (adaptador NAT)
 
-> **Nota de seguridad:** Todos los tokens, contraseñas y claves privadas se han ocultado con `***`.
+> **Política de seguridad:** Todas las contraseñas, tokens OAuth de `rclone` y claves privadas se han ocultado con `***`.
+
+---
+
+## Índice
+
+- [P1. Configurar los remotos (g)](#p1-configurar-los-remotos-g)
+- [P2. Copiar, comparar y sincronizar (g)](#p2-copiar-comparar-y-sincronizar-g)
+- [P3. Limitar el uso (e)](#p3-limitar-el-uso-e)
+- [P4. Cifrado en la nube (g)](#p4-cifrado-en-la-nube-g)
+- [P5. El navegador como cliente (h)](#p5-el-navegador-como-cliente-h)
+- [P6. Automatizar (i)](#p6-automatizar-i)
+- [Memoria (i)](#memoria-i)
 
 ---
 
 ## P1. Configurar los remotos (g)
 
-### 1. Instalación de `rclone` y versión
+### 1. Instalación de `rclone` y comprobación de versión
 
-Se instala `rclone` desde los repositorios de Ubuntu y se comprueba la versión instalada:
+Se instala `rclone` desde los repositorios oficiales de Ubuntu y se verifica la versión instalada:
 
 ```bash
 sudo apt install rclone
 rclone version
 ```
 
-- Versión instalada: `rclone v1.60.1-DEV` (`linux/amd64`, `go1.26.0`, Ubuntu 26.04).
+**Resultado obtenido:**
+- `rclone v1.60.1-DEV`
+- `os/version: ubuntu 26.04 (64 bit)` / `os/kernel: 7.0.0-48-generic (x86_64)`
+- `go/version: go1.26.0`
 
 ![Instalación y rclone version](./img/T1/p1-01-instalacion-version.png)
 
@@ -29,25 +44,25 @@ rclone version
 
 #### 2.1. Remoto `gdrive` (tipo `drive`, alcance `drive`)
 
-1. Se inicia el asistente interactivo con `rclone config`, eligiendo `n` (*New remote*) y nombre `gdrive`:
+1. Se lanza el asistente interactivo `rclone config`, seleccionando `n` (*New remote*) y asignando el nombre `gdrive`:
 
    ![Inicio de rclone config para gdrive](./img/T1/p1-02-gdrive-config-inicio.png)
 
-2. Opcionalmente se crea un proyecto propio (`rclone`) en Google Cloud y se configura la pantalla de consentimiento OAuth:
+2. Se crea un proyecto en Google Cloud (`rclone`) y se configura la pantalla de consentimiento OAuth en *Google Auth Platform*:
 
    ![Proyecto nuevo en Google Cloud](./img/T1/p1-03-gcloud-proyecto.png)
 
    ![Pantalla de consentimiento OAuth en Google Cloud](./img/T1/p1-04-gcloud-oauth-marca.png)
 
-3. Se selecciona el almacenamiento `18 / Google Drive (drive)` y se configura el acceso:
+3. En el asistente de `rclone`, se selecciona el tipo de almacenamiento `18 / Google Drive (drive)`:
 
    ![Selección de almacenamiento drive](./img/T1/p1-05-gdrive-storage-clientid.png)
 
-4. Se elige el alcance `1` (`drive`: acceso completo a todos los archivos):
+4. Se elige el alcance (`scope`) `1` (`drive`: acceso completo a todos los archivos de Google Drive, excluyendo *Application Data Folder*):
 
    ![Selección de scope drive](./img/T1/p1-06-gdrive-scope.png)
 
-5. Se utiliza la configuración automática (`Use auto config? -> y`), que abre el navegador para autorizar a `rclone` y devuelve `Success!`:
+5. Se utiliza la autenticación automática (`Use auto config? -> y`), que levanta un callback local en `http://127.0.0.1:53682/`, abre el navegador para autorizar la cuenta y finaliza con `Success!`:
 
    ![Auto config OAuth para gdrive](./img/T1/p1-07-gdrive-autoconfig.png)
 
@@ -57,15 +72,15 @@ rclone version
 
 #### 2.2. Remoto `dropbox` (tipo `dropbox`)
 
-1. Se añade un nuevo remoto `dropbox` seleccionando `13 / Dropbox (dropbox)` y autenticación automática (`Use auto config? -> y`):
+1. Se añade un segundo remoto llamado `dropbox` eligiendo `13 / Dropbox (dropbox)`, dejando `client_id` y `client_secret` por defecto y activando `Use auto config? -> y`:
 
    ![Configuración del remoto dropbox](./img/T1/p1-10-dropbox-config.png)
 
-2. Se concede permiso a `rclone` en la web de Dropbox:
+2. Se autoriza la aplicación `rclone` en la interfaz web de Dropbox:
 
    ![Autorización OAuth en Dropbox](./img/T1/p1-11-dropbox-oauth.png)
 
-3. El remoto queda guardado y visible en `Current remotes` (token ocultado por seguridad):
+3. Se confirma la creación (`y`) y ambos remotos (`dropbox` y `gdrive`) quedan registrados en `Current remotes` (el token OAuth se ha tapado con `***` por seguridad):
 
    ![Configuración de dropbox completada](./img/T1/p1-12-dropbox-completado.png)
 
@@ -73,26 +88,35 @@ rclone version
 
 ### 3. Protección de `rclone.conf` con contraseña
 
-> *[Pendiente de captura]*: Ejecutar `rclone config` → `s) Set configuration password` y comprobar que `~/.config/rclone/rclone.conf` queda cifrado sin mostrar los tokens.
+> *[Pendiente de captura]*: Ejecutar `rclone config` → `s) Set configuration password` y verificar con `cat ~/.config/rclone/rclone.conf` que el fichero queda cifrado (`RCLONE_ENCRYPT_V0`) sin exponer tokens en texto plano.
 
 ---
 
-### 4. Evidencias de los remotos y montaje
+### 4. Comprobaciones, evidencias y montaje FUSE
 
-Comprobación de espacio en `dropbox:` con `rclone about dropbox:`:
+#### Consulta de cuota y espacio (`rclone about`)
 
 ```bash
 rclone about dropbox:
 ```
 
+**Resultado:** `Total: 2 GiB`, `Used: 41 B`, `Free: 2.000 GiB`.
+
 ![rclone about dropbox:](./img/T1/p1-13-rclone-about-dropbox.png)
 
-Montaje local de carpetas remotas mediante FUSE (`rclone mount`) y verificación en el gestor de archivos:
+#### Montaje local de unidades remotas (`rclone mount`)
+
+Se comprueba el acceso como sistema de archivos local mediante FUSE (`fusermount3`):
 
 ```bash
+# Montaje de carpeta de Google Drive en primer plano
 rclone mount gdrive:/asirra4 Escritorio/asirra42/
+
+# Montaje de Dropbox en segundo plano con caché de escritura
 rclone mount dropbox:rclone:/ Escritorio/dropbox/ --vfs-cache-mode writes --daemon
 ```
+
+> **Nota técnica:** El parámetro `--vfs-cache-mode writes` habilita la caché local de escritura para garantizar compatibilidad al abrir, editar y guardar archivos directamente desde el gestor de archivos o aplicaciones locales. `--daemon` ejecuta el montaje en segundo plano.
 
 ![Montaje de gdrive en local](./img/T1/p1-14-rclone-mount-gdrive.png)
 
@@ -100,53 +124,61 @@ rclone mount dropbox:rclone:/ Escritorio/dropbox/ --vfs-cache-mode writes --daem
 
 ![Montaje de dropbox en segundo plano con vfs-cache-mode writes](./img/T1/p1-16-rclone-mount-dropbox.png)
 
-> *[Pendiente de completar evidencias]*: `rclone listremotes`, `rclone lsd gdrive:`, `rclone lsd dropbox:` y `rclone about gdrive:`.
+> *[Pendiente de completar evidencias]*: Añadir capturas de `rclone listremotes`, `rclone lsd gdrive:`, `rclone lsd dropbox:` y `rclone about gdrive:`.
 
 ---
 
 ## P2. Copiar, comparar y sincronizar (g)
 
-> **Nota:** En las pruebas de este apartado se trabajó sobre la carpeta `gdrive:/par` hacia `dropbox:/asir`.
+> **Contexto de las pruebas:** Los comandos de verificación, sincronización y `bisync` se han ejecutado entre `gdrive:/par` (origen) y `dropbox:/asir` (destino).
 
-### 1 y 2. Copia inicial y comprobación (`rclone copy` y `rclone check`)
+### 1 y 2. Copia inicial y comprobación de integridad (`rclone copy` y `rclone check`)
 
-Se realiza la copia de los 20 archivos y se verifica la integridad con `rclone check`:
+Se copian los 20 ficheros desde Google Drive a Dropbox y se comprueba la correspondencia entre ambos remotos:
 
 ```bash
 rclone copy gdrive:/par dropbox:/asir -P
 rclone check gdrive:/par dropbox:/asir -P
 ```
 
-Resultado de `rclone check`: `0 differences found`, `20 matching files` (`Checks: 20 / 20, 100%`).  
-*(El aviso `No common hash found - not using a hash for checks` es normal entre Google Drive y Dropbox porque no comparten algoritmo de hash, por lo que `rclone` valida existencia y tamaño).*
+**Comprobación:**
+- `Checks: 20 / 20, 100%`
+- `0 differences found` / `20 matching files`
+- **Observación sobre hashes:** El mensaje `No common hash found - not using a hash for checks` aparece porque Google Drive emplea hashes `MD5`/`SHA-1` mientras que Dropbox utiliza su propio hash propietario (`dropbox`), por lo que `rclone` valida automáticamente la existencia y el tamaño exacto de los 20 ficheros.
 
 ![rclone check sin diferencias](./img/T1/p2-01-rclone-check.png)
 
 ---
 
-### 3. Sincronización con `--dry-run`, `sync` real y `--backup-dir`
+### 3. Sincronización controlada: `--dry-run`, `sync` real y `--backup-dir`
 
-Tras realizar cambios en Google Drive (`gdrive:/par`), se ejecuta primero una simulación con `--dry-run -v`:
+#### 3.1. Simulación previa con `--dry-run -v`
+
+Tras modificar y eliminar ficheros en Google Drive (`gdrive:/par`), se simula la sincronización antes de aplicar cambios reales:
 
 ```bash
 rclone sync gdrive:/par dropbox:/asir --dry-run -v
 ```
 
-**Explicación de la salida del `--dry-run`:**
-- `Práctica3.33.odt: Skipped copy as --dry-run is set (size 62.602Ki)`: detecta un fichero nuevo/modificado en el origen (`gdrive:/par`) que copiaría al destino (`62.602 KiB`), pero lo omite al estar en modo simulación.
-- `ospf_bgp.rar: Skipped delete as --dry-run is set (size 63.584Ki)`: detecta que este fichero ya no está en el origen y lo eliminaría de `dropbox:/asir`, pero no lo borra por la simulación.
-- `Práctica3.3_Resuelta_c (1).odt: Skipped delete as --dry-run is set (size 62.602Ki)`: mismo comportamiento, pendiente de borrado en destino.
-- `ospf_bgp (1).rar: Skipped delete as --dry-run is set (size 63.584Ki)`: mismo comportamiento, pendiente de borrado en destino.
-- Resumen (`Checks: 20 / 20`, `Deleted: 3 (files)`, `Transferred: 1 / 1`): indica que tras revisar 20 ficheros, la sincronización real transferirá 1 archivo y borrará 3 en el destino.
+**Análisis línea a línea de la salida:**
+1. `Práctica3.33.odt: Skipped copy as --dry-run is set (size 62.602Ki)`: detecta un fichero nuevo o renombrado en el origen (`gdrive:/par`) que copiaría a Dropbox (`62.602 KiB`), pero no realiza la transferencia al estar en modo simulación.
+2. `ospf_bgp.rar: Skipped delete as --dry-run is set (size 63.584Ki)`: detecta que este archivo ya no existe en Drive y lo eliminaría de `dropbox:/asir`, pero lo omite por `--dry-run`.
+3. `Práctica3.3_Resuelta_c (1).odt: Skipped delete as --dry-run is set (size 62.602Ki)`: pendiente de borrado en destino al no existir en origen.
+4. `ospf_bgp (1).rar: Skipped delete as --dry-run is set (size 63.584Ki)`: pendiente de borrado en destino al no existir en origen.
+5. **Resumen (`Checks: 20 / 20`, `Deleted: 3 (files)`, `Transferred: 1 / 1`):** confirma que la ejecución real comprobará 20 ficheros, transferirá 1 archivo (`62.602 KiB`) y borrará 3 en Dropbox.
 
-A continuación se lanza el `sync` real y posteriormente se repite tras otro borrado usando `--backup-dir dropbox:papelera-ra4`:
+#### 3.2. Ejecución real y respaldo con `--backup-dir`
+
+Una vez validada la simulación, se lanza el `sync` real y posteriormente se repite tras otro borrado protegiendo los archivos eliminados mediante `--backup-dir`:
 
 ```bash
 rclone sync gdrive:/par dropbox:/asir -v
 rclone sync gdrive:/par dropbox:/asir --backup-dir dropbox:papelera-ra4 -v
 ```
 
-Con `--backup-dir`, en lugar de eliminar `Práctica3.3_Resuelta_c.odt` definitivamente de Dropbox, `rclone` lo mueve en el servidor (`Moved (server-side)` / `Moved into backup dir`) a `dropbox:papelera-ra4`.
+**Resultado observado:**
+- En el `sync` real: `Práctica3.33.odt: Copied (new)` y los 3 archivos sobrantes pasan a `Deleted`.
+- En el `sync` con `--backup-dir dropbox:papelera-ra4`: `Práctica3.3_Resuelta_c.odt` muestra `Moved (server-side)` / `Moved into backup dir`, lo que demuestra que Dropbox mueve el archivo eliminado en el propio servidor hacia la carpeta de respaldo `papelera-ra4` sin perderlo ni retransmitirlo por red.
 
 ![rclone sync --dry-run, sync real y --backup-dir](./img/T1/p2-02-rclone-sync-dryrun-backup.png)
 
@@ -154,47 +186,54 @@ Con `--backup-dir`, en lugar de eliminar `Práctica3.3_Resuelta_c.odt` definitiv
 
 ### 4. Sincronización bidireccional (`rclone bisync`)
 
-1. Se inicializa el estado de `bisync` con `--resync`:
+1. Se inicializan los listados de estado de `bisync` entre ambos remotos con `--resync`:
 
-```bash
-rclone bisync gdrive:/par dropbox:/asir --resync -v
-```
+   ```bash
+   rclone bisync gdrive:/par dropbox:/asir --resync -v
+   ```
+   *(Resultado: `Checks: 17 / 17, 100%`, `Bisync successful`).*
 
-2. Se crea un fichero nuevo en Drive (`T1_Tuneles_SSH_AWS_Jose_Vizuete.pdf`) y se ejecuta `bisync` sin `--resync`:
+2. Se añade un fichero nuevo en Google Drive (`T1_Tuneles_SSH_AWS_Jose_Vizuete.pdf`, `599.793 KiB`) y se ejecuta `bisync` sin `--resync`:
 
-```bash
-rclone bisync gdrive:/par dropbox:/asir -v
-```
-
-`rclone bisync` detecta el archivo nuevo en `Path1` (`gdrive:par/`) y lo copia a `Path2` (`dropbox:asir/`), actualizando los listados con `Bisync successful`.
+   ```bash
+   rclone bisync gdrive:/par dropbox:/asir -v
+   ```
+   `rclone` detecta `Path1: 1 changes: 1 new` y ejecuta `Path1 Queue copy to Path2`, copiando el archivo a `dropbox:asir/` y validando los listados (`Bisync successful`).
 
 ![rclone bisync --resync y bisync](./img/T1/p2-03-rclone-bisync.png)
 
-> *[Pendiente]*: Probar también la creación de un fichero distinto en `Path2` (Dropbox) para evidenciar la copia en sentido inverso (`Path2 -> Path1`).
+> *[Pendiente]*: Crear un fichero nuevo en `Path2` (`dropbox:/asir`) y relanzar `rclone bisync` para documentar también la propagación en sentido inverso (`Path2 -> Path1`).
 
 ---
 
 ## P3. Limitar el uso (e)
 
-*[En desarrollo...]*
+### 1. Prueba de `--bwlimit 512k` frente a `--bwlimit 2M` con fichero > 50 MB
+*[Pendiente]*
+
+### 2. Definición y justificación de horario `--bwlimit`
+*[Pendiente]*
+
+### 3. Prueba de `--transfers 1` frente a `--transfers 8` con ficheros pequeños
+*[Pendiente]*
 
 ---
 
 ## P4. Cifrado en la nube (g)
 
-*[Pendiente]*
+*[Pendiente: creación del remoto `crypt` llamado `seguro` sobre `dropbox:cifrado`, copia de 3 ficheros y comparativa entre la vista web de Dropbox y `rclone ls seguro:`]*
 
 ---
 
 ## P5. El navegador como cliente (h)
 
-*[Pendiente]*
+*[Pendiente: `rclone serve http`, `rclone serve webdav`, `rclone rcd --rc-web-gui`, explicación sobre `ftp://` en navegadores modernos y HTTPS con CA propia]*
 
 ---
 
 ## P6. Automatizar (i)
 
-*[Pendiente]*
+*[Pendiente: temporizador `systemd` (o `cron`) para `rclone copy` diario con `--log-file` y evidencia de ejecución en el registro]*
 
 ---
 
@@ -202,12 +241,18 @@ rclone bisync gdrive:/par dropbox:/asir -v
 
 ### Tabla comparativa de comandos (`copy` / `sync` / `move` / `bisync`)
 
-| Comando | Qué hace | Riesgo |
-| --- | --- | --- |
-| `copy` | Copia ficheros nuevos o modificados de origen a destino. | **Bajo:** nunca borra archivos en el destino, aunque sí sobrescribe si cambian en origen. |
-| `sync` | Hace que el destino sea idéntico al origen (copia y **borra**). | **Alto:** elimina en el destino cualquier archivo que no exista en el origen (mitigable con `--dry-run` o `--backup-dir`). |
-| `move` | Mueve ficheros de origen a destino (los borra del origen tras copiar). | **Medio-Alto:** elimina los archivos del origen una vez transferidos. |
-| `bisync` | Sincronización bidireccional entre dos rutas (`Path1` y `Path2`). | **Alto:** si se borra o hay conflictos en ambos lados sin cuidado puede propagar borrados; requiere `--resync` inicial. |
+| Comando | Comportamiento | Nivel de riesgo | Medidas de mitigación |
+| --- | --- | --- | --- |
+| `rclone copy` | Copia ficheros nuevos o modificados de origen a destino. Nunca elimina ficheros en destino. | **Bajo** | Usar `--dry-run` si se quiere evitar sobrescribir archivos modificados. |
+| `rclone sync` | Replica exactamente el origen en el destino: copia cambios y **elimina** en destino lo que no exista en origen. | **Alto** | Probar siempre antes con `--dry-run -v` y usar `--backup-dir` para mover borrados a una papelera. |
+| `rclone move` | Copia ficheros de origen a destino y **los elimina del origen** una vez verificados. | **Medio-Alto** | Validar previamente con `--dry-run` y verificar integridad antes de borrar. |
+| `rclone bisync` | Sincronización bidireccional (`Path1 <-> Path2`): propaga altas, cambios y borrados en ambos sentidos. | **Alto** | Usar `--resync` solo en la inicialización, revisar conflictos y evitar borrados simultáneos sin respaldo. |
 
-### Problemas encontrados y soluciones
-*[Se completará al finalizar P3–P6]*
+### Problemas encontrados y soluciones aplicadas
+
+| Problema encontrado | Causa | Solución aplicada |
+| --- | --- | --- |
+| `rclone copy` con carpetas vacías devuelve `0 B / 0 B` sin crear directorios | Por defecto `rclone` solo transfiere ficheros y omite directorios vacíos. | Añadir el flag `--create-empty-src-dirs` o crear la ruta con `rclone mkdir`. |
+| `rclone check` muestra `No common hash found` entre Drive y Dropbox | Google Drive usa `MD5`/`SHA-1` y Dropbox usa un hash propietario incompatible. | Es un comportamiento esperado; `rclone` valida por existencia y tamaño (se puede usar `--size-only`). |
+| `rclone check` reporta `20 files missing` en origen | `check` compara bidireccionalmente y había 20 archivos en `dropbox:/asir` que no estaban en `gdrive:/Asir` sino en `gdrive:/par`. | Especificar la ruta de origen correcta (`gdrive:/par`) o usar `--one-way` si solo se quiere validar un sentido. |
+| `rclone sync --dry-run` muestra `There was nothing to transfer` | No se habían aplicado cambios ni borrados previos en el origen (`gdrive:/par`). | Realizar primero las modificaciones/borrados en Drive antes de lanzar `sync --dry-run`. |
