@@ -209,13 +209,62 @@ rclone sync gdrive:/par dropbox:/asir --backup-dir dropbox:papelera-ra4 -v
 ## P3. Limitar el uso (e)
 
 ### 1. Prueba de `--bwlimit 512k` frente a `--bwlimit 2M` con fichero > 50 MB
-*[Pendiente]*
+
+Se sube el fichero `~/kubectl` (**59.024 MiB**) a `gdrive:/par` y se repite su copia hacia Dropbox aplicando dos límites de ancho de banda distintos:
+
+```bash
+# Subida previa sin límite a Google Drive
+rclone copy ~/kubectl gdrive:/par -P
+
+# Copia con límite de 512 KiB/s
+rclone copy gdrive:/par/kubectl dropbox:/asir-p3-512k --bwlimit 512k -P
+
+# Copia con límite de 2 MiB/s
+rclone copy gdrive:/par/kubectl dropbox:/asir-p3-2m --bwlimit 2M -P
+```
+
+| Prueba | Límite aplicado | Tamaño | Tiempo empleado | Velocidad media (`-P`) |
+| --- | --- | --- | --- | --- |
+| Subida inicial a `gdrive:/par` | Sin límite | `59.024 MiB` | `5.8s` | `14.756 MiB/s` |
+| Copia a `dropbox:/asir-p3-512k` | `--bwlimit 512k` | `59.024 MiB` | `2m0.4s` | `473.049 KiB/s` |
+| Copia a `dropbox:/asir-p3-2m` | `--bwlimit 2M` | `59.024 MiB` | `33.8s` | `1.805 MiB/s` |
+
+Se observa cómo `--bwlimit` controla eficazmente el consumo de red: al cuadruplicar el límite de `512k` a `2M`, el tiempo total se reduce de ~2 minutos a 33.8 segundos.
+
+![Pruebas de --bwlimit 512k y 2M](./img/T1/p3-01-bwlimit.png)
+
+---
 
 ### 2. Definición y justificación de horario `--bwlimit`
-*[Pendiente]*
+
+Para no saturar la conexión del aula durante las clases de mañana, se define una tabla horaria en `--bwlimit`:
+
+```bash
+rclone copy gdrive:/par dropbox:/asir --bwlimit "08:30,512k 14:45,off" -P
+```
+
+- **De 08:30 a 14:45 (horario lectivo del centro):** limita la transferencia a `512 KiB/s` (~4 Mbps) para garantizar que el resto de equipos y servicios del aula mantengan una navegación y latencia fluidas.
+- **A partir de las 14:45 hasta las 08:30 del día siguiente (fuera de horario lectivo):** `off` desactiva el límite para aprovechar todo el ancho de banda disponible en copias pesadas o tareas nocturnas.
+
+---
 
 ### 3. Prueba de `--transfers 1` frente a `--transfers 8` con ficheros pequeños
-*[Pendiente]*
+
+Se copian los 18 ficheros pequeños de `gdrive:/par` (`2.662 MiB` en total, excluyendo `kubectl`) variando el número de transferencias simultáneas:
+
+```bash
+rclone copy gdrive:/par dropbox:/asir-t1 --exclude kubectl --transfers 1 -P
+rclone copy gdrive:/par dropbox:/asir-t8 --exclude kubectl --transfers 8 -P
+```
+
+| Prueba | Ficheros | Tamaño total | Tiempo empleado | Velocidad media |
+| --- | --- | --- | --- | --- |
+| `--transfers 1` | `18 / 18` | `2.662 MiB` | `51.3s` | `74.026 KiB/s` |
+| `--transfers 8` | `18 / 18` | `2.662 MiB` | `11.3s` | `302.878 KiB/s` |
+
+**Conclusión:** con ficheros pequeños predomina la latencia de negociación HTTP/API por cada archivo; al pasar de 1 a 8 hilos paralelos (`--transfers 8`), `rclone` solapa peticiones y reduce el tiempo total más de **4.5 veces** (de `51.3s` a `11.3s`).
+
+![Comparativa --transfers 1 vs --transfers 8](./img/T1/p3-02-transfers.png)
 
 ---
 
