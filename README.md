@@ -16,8 +16,8 @@ Memoria técnica y evidencias de la **Práctica 1 (RA4)** del módulo **Servicio
 | **P1** | Configuración de remotos (`gdrive` y `dropbox`), montaje FUSE y verificaciones | `g` | Completado *(pendiente captura de cifrado de `rclone.conf` y `lsd`)* |
 | **P2** | Copia, verificación (`check`), sincronización (`sync`, `--dry-run`, `--backup-dir`) y `bisync` | `g` | Completado *(pendiente prueba inversa en `bisync`)* |
 | **P3** | Limitación de ancho de banda (`--bwlimit`), horarios y `--transfers` | `e` | Completado |
-| **P4** | Cifrado en la nube con remoto `crypt` (`seguro`) | `g` | En progreso |
-| **P5** | Publicación como servicio HTTP / WebDAV y `rc-web-gui` | `h` | Pendiente |
+| **P4** | Cifrado en la nube con remoto `crypt` (`seguro`) | `g` | Completado |
+| **P5** | Publicación como servicio HTTP / WebDAV y `rc-web-gui` | `h` | En progreso |
 | **P6** | Automatización diaria con `systemd` timer / `cron` y `--log-file` | `i` | Pendiente |
 | **Memoria** | Tabla de riesgos y resolución de incidencias | `i` | En progreso |
 

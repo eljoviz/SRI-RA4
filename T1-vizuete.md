@@ -270,7 +270,32 @@ rclone copy gdrive:/par dropbox:/asir-t8 --exclude kubectl --transfers 8 -P
 
 ## P4. Cifrado en la nube (g)
 
-*[Pendiente: creación del remoto `crypt` llamado `seguro` sobre `dropbox:cifrado`, copia de 3 ficheros y comparativa entre la vista web de Dropbox y `rclone ls seguro:`]*
+Se crea un remoto de tipo `crypt` llamado `seguro` apuntando a `dropbox:cifrado`, activando el cifrado tanto del contenido como de los nombres de ficheros y directorios (`filename_encryption = standard`, `directory_name_encryption = true`).
+
+A continuación, se copian 3 ficheros a través del remoto cifrado `seguro:` y se compara cómo se ven desde `seguro:` (descifrados al vuelo) frente a `dropbox:cifrado` (cifrados en la nube):
+
+```bash
+rclone copy gdrive:/par/1.pka seguro: -P
+rclone copy gdrive:/par/http.pcap seguro: -P
+rclone copy "gdrive:/par/problemas-ip[1].pdf" seguro: -P
+
+rclone ls seguro:
+rclone ls dropbox:cifrado
+```
+
+| Fichero original (`rclone ls seguro:`) | Tamaño original | Nombre cifrado en `dropbox:cifrado` | Tamaño cifrado |
+| --- | --- | --- | --- |
+| `1.pka` | `206185 B` | `gkp706rfqb5p73kgqj0ne19cd4` | `206281 B` |
+| `http.pcap` | `8513 B` | `gdorgna3sq07js3drq0q1lgjag` | `8561 B` |
+| `problemas-ip[1].pdf` | `94914 B` | `loeb9oe51nc2tqt3lp39tfbrahppddmv9jtclge2fsvl43oj72l0` | `94978 B` |
+
+*(Los ficheros cifrados ocupan unos bytes adicionales debido a la cabecera y metadatos de cifrado NaCl/XSalsa20 de `rclone crypt`.)*
+
+![Copia a remoto seguro: y comparativa ls seguro vs dropbox:cifrado](./img/T1/p4-01-crypt-terminal.png)
+
+En la interfaz web de Dropbox (`cifrado/`), los archivos aparecen con nombres aleatorios ilegibles y contenido cifrado, inaccesibles sin la clave del remoto `seguro:`:
+
+![Vista en Dropbox web de la carpeta cifrada](./img/T1/p4-02-dropbox-web-cifrado.png)
 
 ---
 
