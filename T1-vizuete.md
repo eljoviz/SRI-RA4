@@ -301,7 +301,49 @@ En la interfaz web de Dropbox (`cifrado/`), los archivos aparecen con nombres al
 
 ## P5. El navegador como cliente (h)
 
-*[Pendiente: `rclone serve http`, `rclone serve webdav`, `rclone rcd --rc-web-gui`, explicación sobre `ftp://` en navegadores modernos y HTTPS con CA propia]*
+### 1. Publicación mediante HTTP (`rclone serve http`)
+
+Se publica `gdrive:/par` en modo solo lectura con autenticación básica y se accede desde el navegador web:
+
+```bash
+rclone serve http gdrive:/par --read-only --addr 0.0.0.0:8080 --user alumno --pass ***
+```
+
+![Acceso desde el navegador a rclone serve http](./img/T1/p5-01-serve-http.jpg)
+
+---
+
+### 2. Publicación mediante WebDAV y montaje en gestor de archivos (`rclone serve webdav`)
+
+Se expone `dropbox:/asir` por WebDAV y se monta la unidad de red directamente en el gestor de archivos (*Archivos* / Nautilus) mediante `dav://127.0.0.1:8081`:
+
+```bash
+rclone serve webdav dropbox:/asir --addr 127.0.0.1:8081 --user alumno --pass ***
+```
+
+![Unidad WebDAV montada en el gestor de archivos](./img/T1/p5-02-serve-webdav.png)
+
+---
+
+### 3. Interfaz gráfica web (`rclone rcd --rc-web-gui`)
+
+Se inicia el demonio de control remoto de `rclone` con su interfaz web oficial en el puerto `5572`:
+
+```bash
+rclone rcd --rc-web-gui --rc-user alumno --rc-pass ***
+```
+
+![Interfaz Rclone WebUI](./img/T1/p5-03-rc-web-gui.png)
+
+---
+
+### 4. ¿Por qué el navegador ya no puede abrir `ftp://`?
+
+Los navegadores modernos (Chrome/Chromium desde la versión 95 y Firefox desde la 90) **eliminaron el soporte nativo del protocolo `ftp://`** por varios motivos técnicos y de seguridad:
+
+1. **Falta de cifrado por defecto:** el FTP tradicional transmite credenciales y datos en texto plano, siendo vulnerable a interceptación (*sniffing*) y ataques *Man-in-the-Middle*.
+2. **Bajo uso y mantenimiento complejo:** la arquitectura de doble conexión (control + datos, modo activo/pasivo) y las diferencias entre listados de servidores hacían costoso mantener el código del cliente FTP dentro del motor del navegador, aumentando la superficie de ataque.
+3. **Estandarización sobre HTTPS:** la web actual concentra la transferencia de archivos sobre HTTP/HTTPS (cifrado con TLS), mientras que para FTP/FTPES/SFTP se delegan las conexiones a clientes dedicados como `lftp`, `curl` o FileZilla, o bien se publican los remotos mediante `rclone serve http` / `webdav`.
 
 ---
 
