@@ -349,7 +349,49 @@ Los navegadores modernos (Chrome/Chromium desde la versión 95 y Firefox desde l
 
 ## P6. Automatizar (i)
 
-*[Pendiente: temporizador `systemd` (o `cron`) para `rclone copy` diario con `--log-file` y evidencia de ejecución en el registro]*
+Se configura un servicio `oneshot` y un temporizador diario (`OnCalendar=daily`, `Persistent=true`) mediante `systemd` de usuario (`~/.config/systemd/user/`), registrando cada ejecución en `~/rclone-backup.log` con `--log-file` y `--log-level=INFO`.
+
+1. **Unidad de servicio (`~/.config/systemd/user/rclone-backup.service`):**
+
+```ini
+[Unit]
+Description=Copia diaria de Google Drive a Dropbox con rclone
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rclone copy gdrive:/par dropbox:/asir --log-file=%h/rclone-backup.log --log-level=INFO
+```
+
+2. **Unidad temporizador (`~/.config/systemd/user/rclone-backup.timer`):**
+
+```ini
+[Unit]
+Description=Ejecutar rclone-backup diariamente
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+3. **Activación, prueba manual y verificación del registro:**
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now rclone-backup.timer
+systemctl --user start rclone-backup.service
+systemctl --user list-timers
+cat ~/rclone-backup.log
+```
+
+**Evidencia en el registro (`~/rclone-backup.log`):**
+- `2026/12/18 11:03:08 INFO  : kubectl: Copied (new)`
+- `Transferred: 59.024 MiB / 59.024 MiB, 100%, 11.805 MiB/s, ETA 0s` (`Checks: 18 / 18`, `Elapsed time: 7.5s`)
+- `rclone-backup.timer` activo con próxima ejecución programada (`Sat 2026-12-19 00:00:00 CET`).
+
+![Temporizador systemd y registro rclone-backup.log](./img/T1/p6-01-systemd-timer.png)
 
 ---
 
